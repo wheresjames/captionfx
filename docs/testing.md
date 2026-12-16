@@ -38,10 +38,16 @@ breaks a configuration that is not built every day shows up.
 
 ## GitHub Actions
 
-`.github/workflows/release.yml` runs the build matrix on Linux, the unit tests on Windows
-and macOS, and checks the installers. It doesn't run on an ordinary push: Run workflow runs
-it by hand (tests and checks, no Release), and pushing a tag `v<version>` runs it all and
-makes a draft Release.
+`.github/workflows/release.yml` runs the build matrix on Linux, the unit tests on Windows,
+and checks the installers on Linux and Windows. It doesn't run on an ordinary push: Run
+workflow runs it by hand (tests and checks, no Release), and pushing a tag `v<version>`
+runs it all and makes a draft Release.
+
+macOS runs only when Run workflow's **macOS** box is ticked: one job with the unit tests,
+`install.sh` and the Homebrew formula (`packaging/release/check-macos.sh`). GitHub's macOS
+runners are often not there at all, and a job that gets none is cancelled and fails the
+run, so a tag doesn't ask for one. Before tagging, check macOS on a Mac VM instead:
+`wjtest test macos27`, or `wjtest task tests-macos macos27` for the unit tests alone.
 
 ## Desktop checks
 

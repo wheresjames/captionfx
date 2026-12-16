@@ -14,3 +14,9 @@
   from `master`: the `main` they named doesn't exist (404). So does `install.sh` where there
   is no release
 - `!` The Homebrew formula's `head` builds `master`
+
+## 3.0.2
+
+- `*` Release workflow: the macOS unit tests and installer checks are one job, run only
+  when Run workflow's macOS box is ticked; a tag no longer waits for a macOS runner that
+  may never come and fails the run when it doesn't

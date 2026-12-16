@@ -1,5 +1,5 @@
 name            captionfx
-version         3.0.1
+version         3.0.2
 description     Show audio effects in the active caption bar.
 company         wheresjames
 author          Robert Umbehant

@@ -1,18 +1,22 @@
-# CaptionFX's release: the tests (every CMake preset on Linux, the unit tests on Windows and
-# macOS), the Windows setup program, the installers checked on fresh Linux, Windows and macOS
-# runners, then a draft GitHub Release. Nothing runs on an ordinary push. macOS's jobs don't
-# hold up a release: GitHub's macOS runners fail now and then for reasons of their own.
+# CaptionFX's release: the tests (every CMake preset on Linux, the unit tests on Windows), the
+# Windows setup program, the installers checked on fresh Linux and Windows runners, then a
+# draft GitHub Release. Nothing runs on an ordinary push. macOS only when asked for (below).
 #
 #   a pushed tag v<version>   all of it, then the draft Release (publish it by hand) and the
 #                             tap's formula for that tag (the homebrew-formula artifact)
 #   Run workflow (by hand)    the tests, the build and the checks only: the setup program is
-#                             the run's windows-setup artifact
+#                             the run's windows-setup artifact; tick macOS for the macos job
 name: release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Also macOS (the unit tests, install.sh and the Homebrew formula)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,25 +54,6 @@ jobs:
         with:
           name: linux-build-logs
           path: build-check/*.log
-
-  tests-macos:
-    runs-on: macos-15
-    continue-on-error: true   # GitHub's macOS runners fail now and then for reasons of their own
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_INSTALL_CLEANUP: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Qt, CMake, Ninja, GoogleTest (Homebrew)
-        run: brew install qtbase cmake ninja googletest
-      - name: The build and the unit tests
-        run: |
-          cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCAPTIONFX_BUILD_TESTING=ON -DCAPTIONFX_WARNINGS_AS_ERRORS=ON
-          cmake --build build-tests
-          ctest --test-dir build-tests --output-on-failure
 
   version:
     runs-on: ubuntu-latest
@@ -164,20 +149,34 @@ jobs:
       - name: install.sh, the installed program, install.sh --uninstall (packaging/release/check-linux.sh)
         run: sh packaging/release/check-linux.sh
 
-  check-macos:
+  # Only when asked for (Run workflow, macOS ticked): GitHub's macOS runners are often not
+  # there at all, and a job that gets none is cancelled, which fails the run whatever
+  # continue-on-error says. Check macOS on a Mac of your own before tagging (docs/testing.md).
+  macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
     needs: version
     runs-on: macos-15
-    continue-on-error: true   # GitHub's macOS runners fail now and then for reasons of their own
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Qt, CMake, Ninja, GoogleTest (Homebrew)
+        run: brew install qtbase cmake ninja googletest
+      - name: The build and the unit tests
+        run: |
+          cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCAPTIONFX_BUILD_TESTING=ON -DCAPTIONFX_WARNINGS_AS_ERRORS=ON
+          cmake --build build-tests
+          ctest --test-dir build-tests --output-on-failure
       - name: install.sh, then the Homebrew formula (packaging/release/check-macos.sh)
         run: sh packaging/release/check-macos.sh
 
   release:
     if: github.ref_type == 'tag'
-    needs: [tests-linux, version, windows-setup, check-windows, check-linux]   # no macOS job
+    needs: [tests-linux, version, windows-setup, check-windows, check-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
