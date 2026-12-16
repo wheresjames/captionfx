@@ -1,0 +1,39 @@
+# CaptionFX's Homebrew formula, for the wheresjames/tap tap (Formula/captionfx.rb there).
+# packaging/homebrew/update-formula.sh fills in the version and the source archive's SHA-256.
+class Captionfx < Formula
+  desc "Audio-reactive effects in the title bar, desktop widget and menu bar"
+  homepage "https://github.com/wheresjames/captionfx"
+  url "https://github.com/wheresjames/captionfx/archive/refs/tags/v@VERSION@.tar.gz"
+  sha256 "@SHA256@"
+  license "MIT"
+  head "https://github.com/wheresjames/captionfx.git", branch: "main"
+
+  depends_on "cmake" => :build
+  depends_on "ninja" => :build
+  depends_on macos: :sonoma # 14.4 or newer: the Core Audio process tap
+  depends_on "qtbase"
+
+  def install
+    system "cmake", "-S", ".", "-B", "build", "-G", "Ninja",
+           "-DCAPTIONFX_BUILD_TESTING=OFF", *std_cmake_args
+    system "cmake", "--build", "build"
+    system "cmake", "--install", "build"
+  end
+
+  def caveats
+    <<~EOS
+      CaptionFX runs from the menu bar. Start it with:
+        captionfx &
+      Its Settings (General) can start it at login.
+
+      The first start asks for permission to record system audio, which CaptionFX analyses
+      (System Settings > Privacy & Security > Screen & System Audio Recording). macOS may
+      ask again after an upgrade.
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/captionfx --version")
+    assert_match "scope", shell_output("#{bin}/captionfx-render --list")
+  end
+end

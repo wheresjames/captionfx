@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CaptionFX
+GenericName=Title Bar Visualizer
+Comment=Audio-reactive effects in the active window's title bar
+Exec=captionfx
+Icon=captionfx
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+Keywords=visualizer;music;titlebar;

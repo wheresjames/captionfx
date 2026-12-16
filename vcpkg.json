@@ -1,0 +1,13 @@
+{
+  "$comment": "Dependencies vcpkg provides where the system has none (Windows): configure with vcpkg's toolchain file (scripts/captionfx.cmake does when VCPKG_ROOT is set). Linux builds use the distribution's packages and ignore this file. builtin-baseline pins the vcpkg ports (a vcpkg commit); update it to take newer versions.",
+  "name": "captionfx",
+  "version-string": "0",
+  "dependencies": [
+    "gtest",
+    {
+      "name": "angle",
+      "platform": "windows"
+    }
+  ],
+  "builtin-baseline": "0df93a05b9de080129e653ec4776d7e14a1b2e4f"
+}

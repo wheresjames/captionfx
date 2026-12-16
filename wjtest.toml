@@ -1,0 +1,273 @@
+# CaptionFX in wjtest (https://github.com/wheresjames/wjtest): what to build, deploy and
+# check on its containers and VMs. See wjtest/README.md.
+
+[project]
+name = "captionfx"
+# Left out when the source is copied into a guest (rsync-style patterns).
+exclude = ["/build*/", "/.git/", "/tmp/", "__pycache__/"]
+
+[checks]
+dir = "wjtest/checks"          # run.py (C1-C19) and compare_renders.py; wjtest adds its agent
+fixtures = "wjtest/fixtures"   # config.toml, mounted at /fixtures
+
+# wjtest's report of every run (.wjtest/runs/<run>/wjtest-report.pdf): CaptionFX's name and
+# icon on it instead of wjtest's.
+[report]
+title = "CaptionFX"
+logo = "resources/captionfx.svg"
+
+# CaptionFX stays off the network: wjtest traces which process makes each connection and
+# lookup (Linux guests with bpftrace, Windows guests, containers) and fails the check if
+# CaptionFX, or anything it starts, uses it. C11 also samples CaptionFX's own sockets from
+# inside, which covers physical machines wjtest doesn't trace.
+[network]
+processes = ["captionfx"]
+expect = "none"
+
+# The machines it's checked on, by what they are (`wjtest targets` shows which local machine
+# fits each, and --build adds what's missing; `wjtest test` checks each on a fresh lease):
+# a blueprint (wjtest blueprint list), its desktop and session.
+# Each with CaptionFX's build tools (the cfx-linux environment below) and its layer on top.
+[targets]
+vms = ["cfx-linux@ubuntu-24.04+gnome+x11", "cfx-linux@fedora-45+kde+wayland", "cfx-linux@debian-13+xfce"]
+# Its containers (`wjtest test` runs them first): Debian 13 with xfwm4, KDE Plasma on Wayland,
+# GNOME on Wayland.
+containers = ["cfx-linux@debian-13-xfce", "cfx-linux@debian-13-kde-wayland", "cfx-linux@debian-13-gnome-wayland"]
+# A physical Raspberry Pi 4 (Raspberry Pi OS, arm64, X11 desktop), shared by the wjtest node
+# named `pi` (`wjtest physical share` there). Node names are local to each wjtest setup: change
+# this to the node that shares a Pi, or remove it. One-time setup: wjtest/README.md,
+# "Physical machines".
+physical = ["pi/this-raspberrypi"]
+
+# Windows 11, with CaptionFX's build tools from wjtest (its environment below), and its layer
+# ([prepare.windows]) on top. `windows11` is what the commands call it: wjtest test windows11.
+[[targets.vm]]
+blueprint = "windows-11"
+env = "cfx-windows"
+name = "windows11"
+
+# macOS 27 (on whichever node hosts macOS VMs), with CaptionFX's build tools (its environment
+# below) and its layer ([prepare.macos]). `macos27` is what the commands call it.
+[[targets.vm]]
+blueprint = "macos-27"
+env = "cfx-macos"
+name = "macos27"
+
+# CaptionFX's build tools on macOS: wjtest's qt6 environment (Qt 6, CMake, Ninja, Git; the
+# compiler is the Command Line Tools'). Everything else is the system's frameworks.
+[envs.cfx-macos]
+base = "qt6"
+
+# CaptionFX's build tools on Windows, each an exact version wjtest installs and checks: on
+# wjtest's built-in qt6-msvc environment (MSVC Build Tools 2022, `vsdev` sets it up; Qt,
+# Qt6_DIR; CMake, Ninja, Git), Python (the test music) and vcpkg (VCPKG_ROOT). Its own layer
+# on top holds only these, so changing them (or vcpkg.json) keeps MSVC and Qt underneath.
+# vcpkg's libraries (GTest, ANGLE) are built with the environment, as vcpkg.json pins them,
+# so a fresh VM's build takes them from vcpkg's cache instead of building ANGLE (10 minutes) again.
+[envs.cfx-windows]
+base = "qt6-msvc"
+toolsets = ["python", "vcpkg"]
+vcpkg = { manifest = "vcpkg.json" }
+
+# CaptionFX's build tools on Linux: on wjtest's built-in qt6 environment (C/C++, Qt 6, CMake,
+# Ninja, Git, each checked; its layer shared with any project asking for it), ccache, and the
+# libraries no toolset covers.
+[envs.cfx-linux]
+base = "qt6"
+toolsets = ["ccache"]
+
+[envs.cfx-linux.packages]
+apt = ["libx11-dev", "libxext-dev", "libpulse-dev", "libsystemd-dev", "libfreetype-dev", "libharfbuzz-dev",
+       "libfontconfig-dev", "libegl-dev", "libgles-dev", "libwayland-dev", "wayland-protocols",
+       "liblayershellqtinterface-dev", "layer-shell-qt"]
+dnf = ["libX11-devel", "libXext-devel", "pulseaudio-libs-devel", "systemd-devel", "freetype-devel", "harfbuzz-devel",
+       "fontconfig-devel", "mesa-libEGL-devel", "mesa-libGLES-devel", "wayland-devel", "wayland-protocols-devel",
+       "layer-shell-qt-devel"]
+
+# Where CaptionFX is, per OS: {name} in the sections below.
+[vars]
+cfx = "$HOME/.local/bin/captionfx"
+config = "$HOME/.config/captionfx-wjtest/config.toml"
+app = 'exec "{cfx}" --config "{config}"'
+# C8's install: captionfx.cmake restarts a running CaptionFX with the same options.
+install = "cmake -DBUILD_DIR=$HOME/.cache/wjtest/build -P $HOME/captionfx-src/scripts/captionfx.cmake install"
+
+[vars.windows]
+cfx = '%LOCALAPPDATA%\Programs\CaptionFX\bin\captionfx.exe'
+config = '%USERPROFILE%\.config\captionfx-wjtest\config.toml'
+app = '"{cfx}" --config "{config}"'
+install = 'powershell -NoProfile -ExecutionPolicy Bypass -File C:\wjtest\wjtest-build.ps1 install'
+
+[vars.macos]
+install = "cmake -DBUILD_DIR=$HOME/.cache/wjtest/build -P $HOME/captionfx-src/scripts/captionfx.cmake install"
+
+[vars.container]
+install = "cmake -DBUILD_DIR=/build/cfx -DPREFIX=$HOME/.local -DJOBS=$WJTEST_JOBS -P /src/scripts/captionfx.cmake install"
+
+# CaptionFX's layer on each Linux machine, on its cfx-linux environment (`wjtest prepare
+# <machine>`; `wjtest lease` and `wjtest vm up` build it when needed): what the test session
+# needs (mpv and its MPRIS plugin for the music; xterm, xdotool, GTK 3 and PyQt6 for the checks'
+# test windows; Qt's Wayland plugin), the test music (prepare/linux.sh), and the session hook
+# playing it. Package lists by package family, or by catalog entry where a distribution differs.
+[prepare.linux]
+script = "wjtest/prepare/linux.sh"
+files = ["wjtest/session/install.sh", "wjtest/session/make_tracks.py"]
+session_hooks = ["wjtest/session/session.sh"]
+
+[prepare.linux.packages]
+apt = ["mpv", "mpv-mpris", "xterm", "xdotool", "python3-gi", "gir1.2-gtk-3.0", "python3-pyqt6", "qt6-wayland"]
+dnf = ["mpv", "mpv-mpris", "xterm", "xdotool", "python3-gobject", "gtk3", "python3-pyqt6", "qt6-qtwayland"]
+
+# Its container images (`wjtest test`), on the cfx-linux environment: [prepare.linux]'s apt
+# packages and session hook, and the test music (install.sh makes it, as on the VMs).
+[prepare.container]
+script = "wjtest/session/install.sh"
+files = ["wjtest/session/make_tracks.py"]
+
+# Its layer on Windows, on the cfx-windows environment: the test music, and the session hook
+# playing it at every login.
+[prepare.windows]
+script = "wjtest/windows/prepare.ps1"
+files = ["wjtest/session/make_tracks.py"]
+session_hooks = ["wjtest/windows/session.ps1"]
+
+# Its layer on macOS, on the cfx-macos environment: the test music and its player (afplay),
+# and System Audio Recording granted to the installed CaptionFX.
+[prepare.macos]
+script = "wjtest/macos/prepare.sh"
+files = ["wjtest/macos/player.py", "wjtest/session/make_tracks.py"]
+
+# Every machine and container: the checks' config.
+[deploy]
+files = [{ from = "wjtest/fixtures/config.toml", to = "~/.config/captionfx-wjtest/config.toml" }]
+
+# Built and installed without restarting CaptionFX: wjtest restarts it ([check.linux] app).
+# VMs render on the host GPU (virgl): CaptionFX's default 60 fps, not the containers' 30, so
+# motion looks as on a real desktop.
+[deploy.linux]
+dest = "captionfx-src"
+command = '''
+sed -i 's/^fps = 30.*/fps = 60/' {config} &&
+CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  cmake -DBUILD_DIR=$HOME/.cache/wjtest/build -DRESTART=OFF -P $HOME/captionfx-src/scripts/captionfx.cmake install
+'''
+# GNOME Shell loads extensions at login: log in again when CaptionFX's extension changed.
+relogin_on_change = ".local/share/gnome-shell/extensions/captionfx@wheresjames.com"
+
+# In the compiler's environment (wjtest's vsdev, from the msvc2022 toolset).
+[deploy.windows]
+dest = "captionfx-src"
+scripts = ["wjtest/windows/wjtest-build.ps1"]
+commands = [
+  'cmake "-DBUILD_DIR=$env:USERPROFILE\.cache\wjtest\build" -DRESTART=OFF -P "$env:USERPROFILE\captionfx-src\scripts\captionfx.cmake" install',
+  # The music player again when it isn't there for the checks (port 47811).
+  '& C:\wjtest\session.d\captionfx-session.ps1 -Ensure',
+]
+
+# Built and installed without restarting CaptionFX (wjtest starts it in the session), then the
+# music player, which macOS machines can't start at login (no session hooks).
+[deploy.macos]
+dest = "captionfx-src"
+command = '''
+cmake -DBUILD_DIR=$HOME/.cache/wjtest/build -DRESTART=OFF -P $HOME/captionfx-src/scripts/captionfx.cmake install &&
+(nohup /usr/local/bin/python3.12 $HOME/captionfx-session/player.py > $HOME/captionfx-session/player.log 2>&1 &)
+'''
+
+# In each container (`wjtest test`), before its session starts: build and install CaptionFX
+# from /src (read-only; the build tree in /build).
+[deploy.container]
+command = '''
+CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  cmake -DBUILD_DIR=/build/cfx -DPREFIX="$HOME/.local" -DJOBS="$WJTEST_JOBS" -DRESTART=OFF \
+  -P /src/scripts/captionfx.cmake install
+'''
+
+# CaptionFX in the desktop session: started by each deploy, there before the checks, its
+# output in the run's logs/app.log (C9 reads it).
+[check.linux]
+app = "{app}"
+require = "test -x {cfx}"
+require_message = "CaptionFX is not installed in {guest} (wjtest deploy {guest})"
+env = "CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+host_env = { C9_SECONDS = "60", C9_BUDGET_MS = "8" }
+args = '''
+  --captionfx {cfx} --config {config} --install '{install}' --restart
+  --c9-seconds {C9_SECONDS} --c9-budget-ms {C9_BUDGET_MS}
+'''
+
+[check.windows]
+app = "{app}"
+require = 'if (-not (Test-Path "$env:LOCALAPPDATA\Programs\CaptionFX\bin\captionfx.exe")) { exit 1 }'
+require_message = "CaptionFX is not installed in {guest} (wjtest deploy {guest})"
+host_env = { C9_SECONDS = "60", C9_BUDGET_MS = "10" }
+# One line per batch-file line (wjtest joins them with ^).
+args = '''
+--captionfx "{cfx}" --config "{config}"
+--install "{install}" --restart
+--c9-seconds {C9_SECONDS} --c9-budget-ms {C9_BUDGET_MS}
+'''
+
+# The Mac VM has no GPU: Apple's software OpenGL renders the effects, so a frame costs more.
+[check.macos]
+app = "{app}"
+require = "test -x {cfx}"
+require_message = "CaptionFX is not installed in {guest} (wjtest deploy {guest})"
+host_env = { C9_SECONDS = "60", C9_BUDGET_MS = "12" }
+args = '''
+  --captionfx {cfx} --config {config} --install '{install}' --restart --player tcp:47811
+  --c9-seconds {C9_SECONDS} --c9-budget-ms {C9_BUDGET_MS}
+'''
+
+# WJTEST_C9_SECONDS / WJTEST_C9_BUDGET_MS override host_env.
+# --restart (CaptionFX again after C10's quit) while watched: the session stays for the viewer.
+# (Between --repeat's runs wjtest starts it again itself.)
+[check.container]
+app = "{app}"
+host_env = { C9_SECONDS = "30", C9_BUDGET_MS = "12" }
+args = '''
+  --captionfx "{cfx}" --config "{config}" --install "{install}"
+  --c9-seconds {C9_SECONDS} --c9-budget-ms {C9_BUDGET_MS}
+  $( [ "$WJTEST_WATCH" = 1 ] && echo --restart )
+'''
+
+# Each on a running VM (wjtest task tests windows11), or on a fresh lease of a target with
+# --lease (wjtest task --lease tests windows11): these build what they need from the source, so
+# a lease skips the deploy (deploy = false).
+[tasks.tests]                   # wjtest task tests <windows VM>: unit tests and renderer smoke tests
+guest_os = "windows"
+push_source = true
+deploy = false
+command = 'powershell -NoProfile -ExecutionPolicy Bypass -File C:\wjtest\wjtest-build.ps1 tests'
+
+[tasks.tests-macos]             # wjtest task tests-macos <macOS VM>: the unit tests
+guest_os = "macos"
+push_source = true
+deploy = false
+command = '''
+cmake -S $HOME/captionfx-src -B $HOME/.cache/wjtest/tests -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null &&
+cmake --build $HOME/.cache/wjtest/tests --target captionfx_tests &&
+$HOME/.cache/wjtest/tests/captionfx_tests --gtest_brief=1
+'''
+
+[tasks.renders]                 # wjtest task renders <windows VM>: every effect, native EGL vs ANGLE
+guest_os = "windows"
+host = "wjtest/tasks/renders.sh"
+
+[tasks.builds]                  # wjtest task builds <linux VM>: every CMake preset built, its tests run
+guest_os = "linux"
+push_source = true
+deploy = false
+command = 'sh $HOME/captionfx-src/scripts/check-builds.sh $HOME/.cache/wjtest/builds'
+
+# Release files. `wjtest run windows-installer`: the setup program, built on
+# a fresh Windows 11 VM with CaptionFX's build tools and NSIS (wjtest's installer-windows
+# environment stacked on cfx-windows's layer, so only NSIS is built for it), brought back under
+# .wjtest/runs/<run>/artifacts/dist/.
+[runs.windows-installer]
+description = "CaptionFX's Windows setup program"
+on = ["installer-windows@cfx-windows@vm:windows-11"]
+artifacts = ["dist/*setup.exe*"]
+timeout = "90m"
+
+[runs.windows-installer.on_os.windows]
+command = 'powershell -NoProfile -ExecutionPolicy Bypass -File wjtest\windows\wjtest-build.ps1 installer .'

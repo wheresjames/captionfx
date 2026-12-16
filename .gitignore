@@ -1,0 +1,15 @@
+.*
+_*
+!.editorconfig
+!.gitignore
+!.gitattributes
+!.github/
+/tmp/
+/dist/
+/output/
+
+node_modules/
+test-results/
+playwright-report/
+/build/
+/build-*/

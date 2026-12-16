@@ -1,0 +1,8 @@
+name            captionfx
+version         3.0.0
+description     Show audio effects in the active caption bar.
+company         wheresjames
+author          Robert Umbehant
+email           captionfx@wheresjames.com
+url             https://github.com/wheresjames/captionfx
+license         MIT

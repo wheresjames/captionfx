@@ -1,0 +1,8 @@
+{
+  "uuid": "captionfx@wheresjames.com",
+  "name": "CaptionFX",
+  "description": "Shows CaptionFX's audio-reactive effects over the focused window's title bar on GNOME (Wayland), draws its desktop widget, and gives it a menu in the top bar. Needs the CaptionFX app.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/wheresjames/captionfx",
+  "version-name": "3.0.0"
+}

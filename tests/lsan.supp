@@ -1,0 +1,10 @@
+# Fontconfig keeps its process-wide configuration and pattern caches alive until
+# exit by design; calling FcFini() is unsafe while other libraries may use it.
+leak:libfontconfig.so
+
+# The EGL display is shared by every renderer in the process and deliberately never
+# terminated (terminating it destroys other renderers' contexts), so the Mesa
+# driver's per-display state lives until exit.
+leak:libgallium
+leak:libEGL_mesa.so
+leak:libdrm.so

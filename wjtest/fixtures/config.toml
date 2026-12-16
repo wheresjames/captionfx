@@ -1,0 +1,37 @@
+# The CaptionFX configuration the checks (checks/run.py) use.
+# Copied to a writable place before each run; CaptionFX may rewrite it.
+
+[general]
+enabled = true
+opacity = 0.85
+fps = 30  # containers and the Windows guest render in software
+title_source = "song_then_window"
+song_title_seconds = 4  # C7 waits for this
+song_title_after_pause = true
+start_at_login = false
+hide_when_silent = false
+
+[effect]
+shader = "bars"
+show_title = true
+title_transition = "fade"
+classic = false
+seed = 1
+
+[audio]
+enabled = true
+device = ""
+sensitivity = 1
+
+[overlay]
+decorate_csd = false  # the default; C5 turns it on for its own window
+recreate_title_bar = true
+title_halo = true
+button_edge = "fade_before"
+avoid_buttons = true
+hide_fullscreen = true
+exclude = ["xfce4-panel", "xfdesktop", "xfce4-notifyd", "plank", "stalonetray", "plasmashell"]
+
+[shader_params]
+
+[apps]

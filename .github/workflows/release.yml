@@ -1,0 +1,220 @@
+# CaptionFX's release: the tests (every CMake preset on Linux, the unit tests on Windows and
+# macOS), the Windows setup program, the installers checked on fresh Linux, Windows and macOS
+# runners, then a draft GitHub Release. Nothing runs on an ordinary push. macOS's jobs don't
+# hold up a release: GitHub's macOS runners fail now and then for reasons of their own.
+#
+#   a pushed tag v<version>   all of it, then the draft Release (publish it by hand) and the
+#                             tap's formula for that tag (the homebrew-formula artifact)
+#   Run workflow (by hand)    the tests, the build and the checks only: the setup program is
+#                             the run's windows-setup artifact
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The build dependencies (as install.sh installs them), GoogleTest, Mesa's software EGL
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential cmake ninja-build pkg-config qt6-base-dev \
+            libx11-dev libxext-dev libpulse-dev libsystemd-dev libfreetype-dev libharfbuzz-dev \
+            libfontconfig-dev libegl-dev libgles-dev libwayland-dev wayland-protocols \
+            libgtest-dev libegl-mesa0 libgl1-mesa-dri
+          # Not in every Ubuntu: built without it, the KDE widget is an ordinary window.
+          sudo apt-get install -y -q liblayershellqtinterface-dev layer-shell-qt ||
+            echo "::warning::LayerShellQt isn't installable here: built without it"
+      - name: Every preset, built and tested (scripts/check-builds.sh)
+        run: scripts/check-builds.sh
+      - name: The build logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-build-logs
+          path: build-check/*.log
+
+  tests-macos:
+    runs-on: macos-15
+    continue-on-error: true   # GitHub's macOS runners fail now and then for reasons of their own
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Qt, CMake, Ninja, GoogleTest (Homebrew)
+        run: brew install qtbase cmake ninja googletest
+      - name: The build and the unit tests
+        run: |
+          cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCAPTIONFX_BUILD_TESTING=ON -DCAPTIONFX_WARNINGS_AS_ERRORS=ON
+          cmake --build build-tests
+          ctest --test-dir build-tests --output-on-failure
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version (a tag must be v<PROJECT.txt's version>)
+        id: version
+        run: |
+          v=$(sed -n 's/^version[[:space:]]\{1,\}\([^[:space:]]*\).*/\1/p' PROJECT.txt | head -n 1)
+          [ -n "$v" ] || { echo "::error::no version in PROJECT.txt"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::the tag $GITHUB_REF_NAME isn't v$v (PROJECT.txt)"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  windows-setup:
+    needs: version
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\.vcpkg-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # vcpkg's built packages, the newest saved for this vcpkg.json; saved again below only when
+      # vcpkg built something new (a cache entry is never overwritten, so each has the run's id).
+      - name: vcpkg's built packages (ANGLE takes about ten minutes to build)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-x64-windows-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-x64-windows-${{ hashFiles('vcpkg.json') }}-
+      - name: What vcpkg's cache holds
+        id: vcpkg-before
+        run: echo "list=$(find .vcpkg-cache -type f 2>/dev/null | sort | sha256sum | cut -c1-64)" >> "$GITHUB_OUTPUT"
+      - name: Qt, vcpkg, the build and the unit tests (packaging/release/windows-build.ps1 tests)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\release\windows-build.ps1 tests
+          exit $LASTEXITCODE
+      # The same Qt, vcpkg and vcpkg's built packages as the tests (in RUNNER_TEMP and .vcpkg-cache).
+      - name: The setup program (packaging/release/windows-build.ps1 installer)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\release\windows-build.ps1 installer -Out dist
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-setup
+          path: dist/
+          if-no-files-found: error
+      - name: Whether vcpkg built anything new
+        id: vcpkg-after
+        if: success() || failure()
+        run: |
+          now=$(find .vcpkg-cache -type f 2>/dev/null | sort | sha256sum | cut -c1-64)
+          [ "$now" = "${{ steps.vcpkg-before.outputs.list }}" ] && echo "new=false" >> "$GITHUB_OUTPUT" || echo "new=true" >> "$GITHUB_OUTPUT"
+      - name: vcpkg's built packages, for the next run
+        if: (success() || failure()) && steps.vcpkg-after.outputs.new == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-x64-windows-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+
+  check-windows:
+    needs: windows-setup
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-setup
+          path: dist
+      - name: Setup /S, the installed program, uninstall /S, install.ps1 (packaging/release/check-windows.ps1)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\release\check-windows.ps1 -Dist dist
+          exit $LASTEXITCODE
+
+  check-linux:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install.sh, the installed program, install.sh --uninstall (packaging/release/check-linux.sh)
+        run: sh packaging/release/check-linux.sh
+
+  check-macos:
+    needs: version
+    runs-on: macos-15
+    continue-on-error: true   # GitHub's macOS runners fail now and then for reasons of their own
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install.sh, then the Homebrew formula (packaging/release/check-macos.sh)
+        run: sh packaging/release/check-macos.sh
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [tests-linux, version, windows-setup, check-windows, check-linux]   # no macOS job
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-setup
+          path: dist
+      - name: Build provenance (gh attestation verify <file> --repo <this repository>)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/captionfx-*-windows-x64-setup.exe
+      - name: A draft Release with the setup program
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cd dist
+          sha256sum -c "captionfx-$VERSION-windows-x64-setup.exe.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "CaptionFX $VERSION" --generate-notes \
+            "captionfx-$VERSION-windows-x64-setup.exe" "captionfx-$VERSION-windows-x64-setup.exe.sha256"
+      - name: The tap's formula for this tag (packaging/homebrew/update-formula.sh)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          CAPTIONFX_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tap"
+          sh packaging/homebrew/update-formula.sh "$VERSION" "$RUNNER_TEMP/tap" ||
+            echo "::warning::the formula couldn't be written (GitHub's archive of the tag isn't downloadable, e.g. a private repository)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-formula
+          path: ${{ runner.temp }}/tap/Formula/captionfx.rb
+          if-no-files-found: warn
