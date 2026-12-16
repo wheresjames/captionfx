@@ -48,7 +48,7 @@ bar. See [docs/platforms.md](docs/platforms.md) for what each platform needs.
 On Linux or macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wheresjames/captionfx/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/wheresjames/captionfx/master/scripts/install.sh | sh
 ```
 
 On macOS, with [Homebrew](https://brew.sh):
@@ -60,7 +60,7 @@ brew install wheresjames/tap/captionfx
 On Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/wheresjames/captionfx/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/wheresjames/captionfx/master/scripts/install.ps1 | iex
 ```
 
 or download the setup program from the [latest release](https://github.com/wheresjames/captionfx/releases/latest).

@@ -22,7 +22,7 @@ TEST(Config, RoundTripsThroughToml) {
   c.effect.draw = "scope";
   c.effect.favorite = {{1, 0, 0}, {0, 0, 1}};
   c.effect.show_title = true;
-  c.effect.draw_background = false;
+  c.effect.draw_background = true;
   c.effect.text_bar = TextBar::Custom;
   c.effect.text_bar_custom = {1.0f, 0.0f, 0.0f};
   c.audio_device = "alsa_output.\"quoted\".monitor";

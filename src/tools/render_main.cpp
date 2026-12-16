@@ -36,7 +36,8 @@ void usage() {
                "  --fps N           Simulated frame rate (default 60)\n"
                "  --clock-start S   Start the effect clock (iTime) at S seconds: how it looks after running for hours\n"
                "  --title TEXT      Title text (enables show_title)\n"
-               "  --no-background   Turn Draw background off (effects with an optional backdrop)\n"
+               "  --background      Turn Draw background on (effects with an optional backdrop; default off)\n"
+               "  --no-background   Turn Draw background off\n"
                "  --title2 TEXT     Switch to this title (animated) at --switch-at seconds\n"
                "  --switch-at S     When to switch (default 1, counted after the warm-up)\n"
                "  --transition T    smoke | fade | none (default smoke)\n"
@@ -153,6 +154,7 @@ int main(int argc, char** argv) {
     else if (a == "--switch-at") switch_at = static_cast<float>(std::atof(next().c_str()));
     else if (a == "--transition") settings.title_transition = title_transition_from_string(next());
     else if (a == "--recreate") recreate = true;
+    else if (a == "--background") settings.draw_background = true;
     else if (a == "--no-background") settings.draw_background = false;
     else if (a == "--title") {
       title = next();

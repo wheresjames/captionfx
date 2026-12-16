@@ -2,14 +2,14 @@
 # Install CaptionFX for this user on Linux or macOS: build it from source and install it into
 # ~/.local. Running it again upgrades (a running CaptionFX is restarted on the new version).
 #
-#   curl -fsSL https://raw.githubusercontent.com/wheresjames/captionfx/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/wheresjames/captionfx/master/scripts/install.sh | sh
 #   curl -fsSL …/install.sh | sh -s -- --ref v3.0.0          # a tag or a branch
 #   curl -fsSL …/install.sh | sh -s -- --uninstall
 #   scripts/install.sh                                        # from this checkout
 #
 # Options (or the environment variable after each):
 #   --ref REF       what to install: a tag or a branch (CAPTIONFX_REF). Default: the latest
-#                   release, or main when there is none
+#                   release, or master when there is none
 #   --source SRC    a source folder or a source archive's URL instead (CAPTIONFX_SOURCE). Run
 #                   from a checkout, the checkout is the default
 #   --prefix DIR    where to install (CAPTIONFX_PREFIX, default ~/.local)
@@ -257,7 +257,7 @@ else
     if [ -z "$REF" ]; then
       # The latest release's tag: GitHub redirects …/releases/latest to …/releases/tag/<tag>.
       latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null || true)
-      case $latest in */releases/tag/*) REF=${latest##*/} ;; *) REF=main ;; esac
+      case $latest in */releases/tag/*) REF=${latest##*/} ;; *) REF=master ;; esac
     fi
     SOURCE="https://github.com/$REPO/archive/$REF.tar.gz"
   fi

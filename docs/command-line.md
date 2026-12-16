@@ -69,4 +69,4 @@ captionfx-render --list                          # effect and layer ids
 | `--clock-start S` | Start the effect clock at S seconds |
 | `--title TEXT`, `--title2 TEXT`, `--switch-at S`, `--transition T` | Title text, and an animated title change |
 | `--recreate` | Render as a recreated title bar |
-| `--no-background` | Draw background off |
+| `--background`, `--no-background` | Draw background on, off (default off) |

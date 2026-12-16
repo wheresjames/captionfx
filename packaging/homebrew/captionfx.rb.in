@@ -6,7 +6,7 @@ class Captionfx < Formula
   url "https://github.com/wheresjames/captionfx/archive/refs/tags/v@VERSION@.tar.gz"
   sha256 "@SHA256@"
   license "MIT"
-  head "https://github.com/wheresjames/captionfx.git", branch: "main"
+  head "https://github.com/wheresjames/captionfx.git", branch: "master"
 
   depends_on "cmake" => :build
   depends_on "ninja" => :build

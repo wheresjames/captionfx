@@ -45,7 +45,7 @@ struct EffectSettings {
   bool show_title = false;   ///< Draw the title text over the effect.
   /// Draw background: effects whose backdrop is optional (`@background optional`) draw it;
   /// off, they draw only their foreground over the title bar (or the plain overlay).
-  bool draw_background = true;
+  bool draw_background = false;
   /// How the title changes when FrameContext::animate_title asks for it.
   TitleTransitionStyle title_transition = TitleTransitionStyle::Smoke;
   /// Recreated title bar behind text-only effects (`@textonly`); see text_bar_rows.

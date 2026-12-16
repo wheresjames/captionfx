@@ -40,7 +40,7 @@ anew, without comments added by hand; a symlinked file is written where it point
 | `colors`, `fade`, `draw` | `"psychedelic"`, `"slow"`, `"bars"` | layer ids (`captionfx-render --list`) | The classic effect's layers while `classic` is on. |
 | `favorite` | `["#0d1a80", "#1acce6", "#ffffff"]` | colours | The *My Favorite* colour scheme's stops. |
 | `show_title` | `false` | bool | Draw the title text over the effect on a plain overlay. A recreated title bar always shows the title. |
-| `draw_background` | `true` | bool | Effects with an optional backdrop draw it; off, only their foreground over the title bar. |
+| `draw_background` | `false` | bool | Effects with an optional backdrop draw it; off, only their foreground over the title bar. |
 | `title_transition` | `"smoke"` | `smoke`, `fade`, `none` | How the title changes when the song changes. |
 | `text_bar` | `"match"` | `match`, `accent`, `custom` | The bar behind effects that only style the title: the native title bar's colours, a dark shade of the accent colour, or `text_bar_color`. |
 | `text_bar_color` | `"#29292b"` | colour | Used with `text_bar = "custom"`. |

@@ -2,7 +2,7 @@
 # program, checks it against its published SHA-256, and runs it silently. Running it again
 # upgrades. Nothing here needs an administrator.
 #
-#   irm https://raw.githubusercontent.com/wheresjames/captionfx/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/wheresjames/captionfx/master/scripts/install.ps1 | iex
 #
 # `irm | iex` takes no arguments, so the options are environment variables, set first
 # ($env:CAPTIONFX_VERSION = "3.0.0"):
